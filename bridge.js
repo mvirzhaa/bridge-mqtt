@@ -1,30 +1,35 @@
+require("dotenv").config();
 const mqtt = require("mqtt");
 const axios = require("axios");
 
 // ===============================
 // MQTT HiveMQ Cloud
 // ===============================
-const client = mqtt.connect(
-"mqtts://9bc6b32fa5e146fd9343cdd0d913dd58.s1.eu.hivemq.cloud:8883",
-{
-    username:"Skripsi_ESP32",
-    password:"BismillahS.T2026"
-}
-);
+const BROKER_URL = process.env.MQTT_BROKER_URL;
+const USERNAME   = process.env.MQTT_USERNAME;
+const PASSWORD   = process.env.MQTT_PASSWORD;
+
+const client = mqtt.connect(BROKER_URL, {
+    username: USERNAME,
+    password: PASSWORD,
+    reconnectPeriod: 5000,      // auto-reconnect setiap 5 detik jika putus
+    connectTimeout: 30 * 1000,  // timeout 30 detik
+});
 
 // ===============================
 // Firebase URL
 // ===============================
-const firebaseURL =
-"https://palang-kereta-iot-default-rtdb.asia-southeast1.firebasedatabase.app";
+const firebaseURL = process.env.FIREBASE_URL;
 
 // ===============================
 // CONNECT MQTT
 // ===============================
-client.on("connect",()=>{
+client.on("connect", () => {
 
     console.log("================================");
-    console.log("MQTT CONNECTED");
+    console.log("✅  MQTT CONNECTED");
+    console.log("    Broker  :", BROKER_URL);
+    console.log("    Time    :", new Date().toLocaleString("id-ID"));
     console.log("================================");
 
     client.subscribe("railway/status");
@@ -38,78 +43,87 @@ client.on("connect",()=>{
 });
 
 // ===============================
+// RECONNECT LOG
+// ===============================
+client.on("reconnect", () => {
+    console.log("🔄 Reconnecting to MQTT broker...");
+});
+
+client.on("error", (err) => {
+    console.error("❌ MQTT Error:", err.message);
+});
+
+client.on("offline", () => {
+    console.warn("⚠️  MQTT client went offline");
+});
+
+// ===============================
 // RECEIVE MQTT
 // ===============================
 client.on("message", async (topic, message) => {
 
+    const payload = message.toString();
 
-const payload = message.toString();
+    console.log(`[${new Date().toLocaleString("id-ID")}] ${topic} => ${payload}`);
 
-console.log(topic, payload);
+    try {
 
-try {
+        switch (topic) {
 
-    switch (topic) {
+            case "railway/status":
+                await axios.put(firebaseURL + "/status.json", JSON.stringify(payload), {
+                    headers: { "Content-Type": "application/json" }
+                });
+                break;
 
-        case "railway/status":
-            await axios.put(firebaseURL + "/status.json", JSON.stringify(payload), {
-                headers: { "Content-Type": "application/json" }
-            });
-            break;
+            case "railway/direction":
+                await axios.put(firebaseURL + "/arah.json", JSON.stringify(payload), {
+                    headers: { "Content-Type": "application/json" }
+                });
+                break;
 
-        case "railway/direction":
-            await axios.put(firebaseURL + "/arah.json", JSON.stringify(payload), {
-                headers: { "Content-Type": "application/json" }
-            });
-            break;
+            case "railway/count":
+                await axios.put(firebaseURL + "/total_melintas.json", Number(payload), {
+                    headers: { "Content-Type": "application/json" }
+                });
+                break;
 
-        case "railway/count":
-            await axios.put(firebaseURL + "/total_melintas.json", Number(payload), {
-                headers: { "Content-Type": "application/json" }
-            });
-            break;
+            case "railway/sensor1":
+                await axios.put(firebaseURL + "/sensor1_status.json", JSON.stringify(payload), {
+                    headers: { "Content-Type": "application/json" }
+                });
+                break;
 
-        case "railway/sensor1":
-            await axios.put(firebaseURL + "/sensor1_status.json", JSON.stringify(payload), {
-                headers: { "Content-Type": "application/json" }
-            });
-            break;
+            case "railway/sensor2":
+                await axios.put(firebaseURL + "/sensor2_status.json", JSON.stringify(payload), {
+                    headers: { "Content-Type": "application/json" }
+                });
+                break;
 
-        case "railway/sensor2":
-            await axios.put(firebaseURL + "/sensor2_status.json", JSON.stringify(payload), {
-                headers: { "Content-Type": "application/json" }
-            });
-            break;
+            case "railway/lastupdate":
+                await axios.put(firebaseURL + "/last_update.json", JSON.stringify(payload), {
+                    headers: { "Content-Type": "application/json" }
+                });
+                break;
 
-        case "railway/lastupdate":
-            await axios.put(firebaseURL + "/last_update.json", JSON.stringify(payload), {
-                headers: { "Content-Type": "application/json" }
-            });
-            break;
+            case "railway/log":
+                await axios.post(
+                    firebaseURL + "/log_aktivitas.json",
+                    JSON.stringify(payload),
+                    {
+                        headers: {
+                            "Content-Type": "application/json"
+                        }
+                    }
+                );
+                break;
 
-        case "railway/log":
-
-    await axios.post(
-        firebaseURL + "/log_aktivitas.json",
-        JSON.stringify(payload),
-        {
-            headers: {
-                "Content-Type": "application/json"
-            }
         }
-    );
-
-    break;
 
     }
 
-}
-
-catch (err) {
-
-    console.log(err.response ? err.response.data : err.message);
-
-}
-
+    catch (err) {
+        console.error("❌ Firebase error:", err.response ? err.response.data : err.message);
+    }
 
 });

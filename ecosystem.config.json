@@ -1,0 +1,22 @@
+{
+  "apps": [
+    {
+      "name": "bridge-mqtt",
+      "script": "bridge.js",
+      "cwd": "/var/www/bridge-mqtt",
+      "watch": false,
+      "instances": 1,
+      "autorestart": true,
+      "max_restarts": 10,
+      "restart_delay": 5000,
+      "max_memory_restart": "150M",
+      "env": {
+        "NODE_ENV": "production"
+      },
+      "log_date_format": "YYYY-MM-DD HH:mm:ss",
+      "error_file": "/var/log/bridge-mqtt/error.log",
+      "out_file": "/var/log/bridge-mqtt/out.log",
+      "merge_logs": true
+    }
+  ]
+}
