@@ -3,7 +3,7 @@
     {
       "name": "bridge-mqtt",
       "script": "bridge.js",
-      "cwd": "/var/www/bridge-mqtt",
+      "cwd": "/var/www/html/bridge-mqtt",
       "watch": false,
       "instances": 1,
       "autorestart": true,
